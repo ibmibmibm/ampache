@@ -25,9 +25,7 @@ declare(strict_types=0);
 
 namespace Ampache\Plugin;
 
-use Ampache\Config\AmpConfig;
 use Ampache\Module\Authorization\AccessLevelEnum;
-use Ampache\Module\Playback\Stream;
 use Ampache\Repository\Model\Album;
 use Ampache\Repository\Model\Artist;
 use Ampache\Repository\Model\Label;
@@ -165,12 +163,7 @@ class AmpacheMusicBrainz extends AmpachePlugin implements PluginGetMetadataInter
         $results = false;
         if (MusicBrainz::isMBID($mbid)) {
             try {
-                $brainz = MusicBrainz::newMusicBrainz(
-                    'request',
-                    AmpConfig::get('musicbrainz_username'),
-                    AmpConfig::get('musicbrainz_password')
-                );
-                $brainz->setUserAgent('Ampache', AmpConfig::get('version'), Stream::get_base_url());
+                $brainz = self::getMusicBrainz();
                 switch ($object_type) {
                     case 'label':
                         $lookup = $brainz->lookup($object_type, $mbid, ['genres', 'tags']);
@@ -214,12 +207,7 @@ class AmpacheMusicBrainz extends AmpachePlugin implements PluginGetMetadataInter
             }
         } else {
             try {
-                $brainz = MusicBrainz::newMusicBrainz(
-                    'request',
-                    AmpConfig::get('musicbrainz_username'),
-                    AmpConfig::get('musicbrainz_password')
-                );
-                $brainz->setUserAgent('Ampache', AmpConfig::get('version'), Stream::get_base_url());
+                $brainz = self::getMusicBrainz();
                 switch ($object_type) {
                     case 'label':
                         $args   = ['name' => $fullname];
@@ -340,12 +328,7 @@ class AmpacheMusicBrainz extends AmpachePlugin implements PluginGetMetadataInter
         }
 
         try {
-            $brainz = MusicBrainz::newMusicBrainz(
-                'request',
-                AmpConfig::get('musicbrainz_username'),
-                AmpConfig::get('musicbrainz_password')
-            );
-            $brainz->setUserAgent('Ampache', AmpConfig::get('version'), Stream::get_base_url());
+            $brainz = self::getMusicBrainz();
         } catch (Exception) {
             return [];
         }
@@ -574,12 +557,7 @@ class AmpacheMusicBrainz extends AmpachePlugin implements PluginGetMetadataInter
         $data    = [];
         if (MusicBrainz::isMBID($mbid)) {
             try {
-                $brainz = MusicBrainz::newMusicBrainz(
-                    'request',
-                    AmpConfig::get('musicbrainz_username'),
-                    AmpConfig::get('musicbrainz_password')
-                );
-                $brainz->setUserAgent('Ampache', AmpConfig::get('version'), Stream::get_base_url());
+                $brainz = self::getMusicBrainz();
                 $lookup = $brainz->lookup(
                     'artist',
                     $mbid,
@@ -605,5 +583,15 @@ class AmpacheMusicBrainz extends AmpachePlugin implements PluginGetMetadataInter
         }
 
         return $data;
+    }
+
+    /**
+     * @deprecated Inject dependency
+     */
+    private static function getMusicBrainz(): MusicBrainz
+    {
+        global $dic;
+
+        return $dic->get(MusicBrainz::class);
     }
 }

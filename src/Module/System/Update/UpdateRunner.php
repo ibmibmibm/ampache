@@ -241,7 +241,7 @@ final class UpdateRunner implements UpdateRunnerInterface
         }
 
         if ($currentVersion >= 810012) {
-            // Migration\V8\Migration810012 (Ampache7's MusicBrainz plugin always calls musicbrainz.org)
+            // Migration\V8\Migration810012 (Ampache7 reads the MusicBrainz server and throttle from the config file)
             if (
                 !Preference::delete('musicbrainz_server') ||
                 !Preference::delete('musicbrainz_throttle')

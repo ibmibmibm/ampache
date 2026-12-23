@@ -694,6 +694,10 @@ class Catalog_local extends Catalog
         );
         set_time_limit(0);
 
+        $status  = self::getMusicBrainzStatus();
+        $skipped = $status->getSkippedFiles();
+        $stopped = false;
+
         $this->count = 0;
         $chunk_size  = 10000;
 
@@ -765,12 +769,31 @@ class Catalog_local extends Catalog
                 true
             );
             debug_event('local.catalog', "catalog " . $this->name . " starting verify " . $media_type . " on chunk $count/$chunks", 5);
-            $this->count += $this->_verify_chunk($media_type, ($chunks - $chunk), $chunk_size, $verify_by_time, $last_update);
+            $result  = $this->_verify_chunk($media_type, ($chunks - $chunk), $chunk_size, $verify_by_time, $last_update);
+            $stopped = $result['stopped'];
+            $this->count += $result['changed'];
             $chunk++;
             $count++;
             if ($media_type === 'song') {
                 Catalog::clean_empty_albums();
             }
+            if ($stopped) {
+                break;
+            }
+        }
+
+        $messages = [];
+        $skipped  = $status->getSkippedFiles() - $skipped;
+        if ($skipped > 0) {
+            $messages[] = sprintf(nT_('MusicBrainz lookup failed, %d file was not updated', 'MusicBrainz lookups failed, %d files were not updated', $skipped), $skipped);
+        }
+        if ($stopped) {
+            $messages[] = T_('MusicBrainz is not available, stopping verify. Run it again to continue, or remove MusicBrainz from metadata_order to verify without it');
+        }
+        foreach ($messages as $message) {
+            $interactor?->error($message, true);
+            AmpError::add('general', $message);
+            debug_event('local.catalog', $message, 1);
         }
 
         $interactor?->info(
@@ -788,7 +811,8 @@ class Catalog_local extends Catalog
 
         sleep(1);
         // No limit set OR we set a limit and we didn't find anything so update the last_update time
-        if ($limit === 0 || $last_update === false) {
+        // A stopped verify keeps the old time, so the next one continues with the files that are left
+        if (!$stopped && ($limit === 0 || $last_update === false)) {
             $this->update_last_update(time());
         }
 
@@ -804,8 +828,9 @@ class Catalog_local extends Catalog
      * @param int $chunk_size
      * @param bool $verify_by_time
      * @param bool $last_update
+     * @return array{changed: int, stopped: bool} stopped when MusicBrainz is down
      */
-    private function _verify_chunk($tableName, $chunk, $chunk_size, $verify_by_time, $last_update): int
+    private function _verify_chunk($tableName, $chunk, $chunk_size, $verify_by_time, $last_update): array
     {
         $count = $chunk * $chunk_size;
         $sql   = match ($tableName) {
@@ -829,6 +854,8 @@ class Catalog_local extends Catalog
             $className::build_cache($media_ids);
         }
 
+        $status     = self::getMusicBrainzStatus();
+        $stopped    = false;
         $changed    = 0;
         $db_results = Dba::read($sql, [$this->catalog_id]);
         while ($row = Dba::fetch_assoc($db_results)) {
@@ -894,14 +921,23 @@ class Catalog_local extends Catalog
                 }
             }
 
+            $skipped = $status->getSkippedFiles();
             if (self::update_single_item($tableName, $row['id'], true, true)['change']) {
                 $changed++;
+            }
+
+            if ($status->isDown() && $status->getSkippedFiles() > $skipped) {
+                $stopped = true;
+                break;
             }
         }
 
         Ui::update_text('verify_count_' . $this->catalog_id, $count);
 
-        return $changed;
+        return [
+            'changed' => $changed,
+            'stopped' => $stopped,
+        ];
     }
 
     /**

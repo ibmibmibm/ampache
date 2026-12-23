@@ -167,7 +167,13 @@ final class UpdateSingleCatalogFolder extends AbstractCatalogUpdater implements 
                     );
                     if ($media->id && $verificationMode == 1) {
                         // Verify Existing files
-                        Catalog::update_media_from_tags($media);
+                        $update = Catalog::update_media_from_tags($media);
+                        if ($update['error'] ?? false) {
+                            $interactor->error(
+                                T_('Error') . ': ' . $file_path,
+                                true
+                            );
+                        }
                     }
                     if ($searchArtMode == 1 && $file_id) {
                         // Look for media art after adding new files

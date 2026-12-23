@@ -37,6 +37,8 @@ use Ampache\Module\Database\DbaDatabaseConnection;
 use Ampache\Module\Playback\Stream;
 use Ampache\Module\System\Cache\ArrayCacheDriver;
 use Ampache\Module\Util\EnvironmentInterface;
+use Ampache\Module\Util\MusicBrainz\MusicBrainzStatus;
+use Ampache\Module\Util\MusicBrainz\ThrottledHttpAdapter;
 
 use function DI\autowire;
 use function DI\factory;
@@ -66,13 +68,24 @@ return [
         return new ConfigContainer(AmpConfig::get_all());
     }),
     getID3::class => autowire(getID3::class),
-    MusicBrainz::class => factory(static function (): MusicBrainz {
-        $brainz = MusicBrainz::newMusicBrainz(
-            'request',
+    MusicBrainz::class => factory(static function (ContainerInterface $c): MusicBrainz {
+        // retries can take a minute, so only use them where nobody waits for a page to load
+        $retries  = (PHP_SAPI === 'cli' || defined('SSE_OUTPUT')) ? 3 : 0;
+        $throttle = AmpConfig::get('musicbrainz_throttle');
+        $brainz   = new MusicBrainz(
+            new ThrottledHttpAdapter(
+                $c->get(MusicBrainzStatus::class),
+                AmpConfig::get('musicbrainz_server'),
+                (is_numeric($throttle)) ? (int) $throttle : 100,
+                $retries,
+                // a web server closes a connection that is silent for too long
+                (PHP_SAPI === 'cli') ? 60 : 15
+            ),
             AmpConfig::get('musicbrainz_username'),
             AmpConfig::get('musicbrainz_password')
         );
-        $brainz->setUserAgent('Ampache', AmpConfig::get('version'), Stream::get_base_url());
+        // the library refuses a version with a '-', and the query of the url can hold a session id
+        $brainz->setUserAgent('Ampache', explode('-', (string) AmpConfig::get('version', ''))[0], explode('?', Stream::get_base_url())[0]);
 
         return $brainz;
     }),

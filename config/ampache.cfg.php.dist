@@ -828,6 +828,21 @@ lastfm_api_secret = ""
 ; DEFAULT: none
 ;musicbrainz_password = ""
 
+; MusicBrainz server
+; Set this to use your own MusicBrainz mirror instead of musicbrainz.org
+; "/ws/2" is added to the url when it's missing, and "http://" when there is no scheme
+; musicbrainz.org is used when the url is not valid, check the log if your server doesn't get any requests
+; If the server is down, verify stops and leaves the remaining songs for the next run
+; Remove MusicBrainz from metadata_order to verify without it
+; DEFAULT: https://musicbrainz.org
+;musicbrainz_server = "https://musicbrainz.example.com"
+
+; MusicBrainz throttle
+; Wait time after each MusicBrainz request in hundredths of a second (100 to 1000)
+; Set this to 0 to remove the wait when you use your own mirror. (musicbrainz.org always waits for at least a second)
+; DEFAULT: 100
+;musicbrainz_throttle = "100"
+
 ; Spotify client secret
 ; Both id and secret are required to access the spotify catalog.
 ; DEFAULT: none
